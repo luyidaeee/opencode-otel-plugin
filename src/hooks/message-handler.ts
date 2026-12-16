@@ -23,14 +23,20 @@ export function handleMessageUpdated(
   if (!tokens || (tokens.input == null && tokens.output == null)) return
 
   const inputTokens = tokens.input
+  // OpenCode reports reasoning tokens separately from output; providers bill
+  // both as completion tokens, so output_tokens must include the reasoning share.
+  const reasoningTokens = typeof tokens.reasoning === "number" ? tokens.reasoning : 0
   const outputTokens = tokens.output
   const errorType = msg.error?.name
 
   if (inputTokens != null) {
     chatEntry.span.setAttribute("gen_ai.usage.input_tokens", inputTokens)
   }
-  if (outputTokens != null) {
-    chatEntry.span.setAttribute("gen_ai.usage.output_tokens", outputTokens)
+  if (outputTokens != null || reasoningTokens > 0) {
+    chatEntry.span.setAttribute("gen_ai.usage.output_tokens", (outputTokens ?? 0) + reasoningTokens)
+  }
+  if (reasoningTokens > 0) {
+    chatEntry.span.setAttribute("gen_ai.usage.reasoning_tokens", reasoningTokens)
   }
   chatEntry.span.setAttribute("gen_ai.response.model", truncate(chatReq.model))
   if (msg.finish) {
@@ -53,8 +59,8 @@ export function handleMessageUpdated(
       ...(state.gitAuthor ? { "host.user.email": truncate(state.gitAuthor) } : {}),
     })
   }
-  if (outputTokens != null) {
-    instruments.tokenUsage.record(outputTokens, {
+  if (outputTokens != null || reasoningTokens > 0) {
+    instruments.tokenUsage.record((outputTokens ?? 0) + reasoningTokens, {
       "gen_ai.operation.name": truncate("chat"),
       "gen_ai.provider.name": truncate(chatReq.provider),
       "gen_ai.request.model": truncate(chatReq.model),

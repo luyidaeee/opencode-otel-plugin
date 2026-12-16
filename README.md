@@ -218,7 +218,8 @@ Created on `chat.params` hook, ended when the assistant message arrives with tok
 | `enduser.id` | string | Git author email |
 | `vcs.repository.url.full` | string | Git remote URL |
 | `gen_ai.usage.input_tokens` | number | Input tokens consumed (set on completion) |
-| `gen_ai.usage.output_tokens` | number | Output tokens generated (set on completion) |
+| `gen_ai.usage.output_tokens` | number | Billed output tokens: visible output plus reasoning tokens (set on completion) |
+| `gen_ai.usage.reasoning_tokens` | number | Reasoning tokens billed as completion tokens (set when non-zero) |
 | `gen_ai.response.model` | string | Model ID from the response |
 | `gen_ai.response.finish_reasons` | string[] | Finish reasons array (e.g., `["end_turn"]`) |
 | `error.type` | string | Error class name (set only on failure) |
@@ -382,7 +383,7 @@ This plugin follows [OpenTelemetry GenAI Semantic Conventions](https://opentelem
 git clone https://github.com/felixti/opencode-otel-plugin.git
 cd opencode-otel-plugin
 bun install
-bun test             # 116 tests, 180 assertions
+bun test             # 137 tests, 225 assertions
 bun run typecheck    # tsc --noEmit
 bun run build        # dist/index.js + dist/index.d.ts
 ```
