@@ -1,11 +1,16 @@
 import type { Plugin } from "@opencode-ai/plugin"
-import type { AssistantMessage } from "@opencode-ai/sdk"
+import type { AssistantMessage, Part } from "@opencode-ai/sdk"
 import { trace, metrics } from "@opentelemetry/api"
 import { createResource } from "./telemetry/resources"
 import { initProviders } from "./telemetry/provider"
 import { createMetricInstruments } from "./signals/metrics"
 import { createEventHook } from "./hooks/event"
-import { handleMessageUpdated, handleSessionError, handleServerDisposed } from "./hooks/message-handler"
+import {
+  handleMessageUpdated,
+  handleMessagePartUpdated,
+  handleSessionError,
+  handleServerDisposed,
+} from "./hooks/message-handler"
 import { createChatParamsHook } from "./hooks/chat-params"
 import { createToolExecuteHooks } from "./hooks/tool-execute"
 import { getGitAuthor, getRepoUrl, getCurrentBranch, getHostname } from "./utils/git"
@@ -168,6 +173,12 @@ export const OpenCodeOtelPlugin: Plugin = async ({ project, $, directory, worktr
           if (msg.role === "assistant") {
             handleMessageUpdated(msg as AssistantMessage, state, instruments)
           }
+          return
+        }
+
+        if (event.type === "message.part.updated") {
+          const part = event.properties.part as Part | undefined
+          if (part) handleMessagePartUpdated(part, state)
           return
         }
 

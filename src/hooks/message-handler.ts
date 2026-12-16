@@ -1,9 +1,26 @@
-import type { AssistantMessage } from "@opencode-ai/sdk"
+import type { AssistantMessage, Part } from "@opencode-ai/sdk"
 import type { PluginState } from "../types"
 import type { MetricInstruments } from "../signals/metrics"
 import { shutdownProviders } from "../telemetry/shutdown"
 import type { Providers } from "../telemetry/provider"
 import { truncate } from "../utils/truncate"
+
+export function handleMessagePartUpdated(part: Part, state: PluginState): void {
+  if (part.type !== "tool") return
+  const entry = state.toolSpans.get(part.callID)
+  if (!entry || entry.sessionID !== part.sessionID) return
+  const status = part.state.status
+  if (status !== "completed" && status !== "error") return
+
+  entry.span.setAttribute("opencode.tool.state", truncate(status))
+  if (status === "error") {
+    const message = truncate(part.state.error)
+    entry.span.setAttribute("error.type", "tool_error")
+    entry.span.setStatus({ code: 2, message })
+  }
+  entry.span.end()
+  state.toolSpans.delete(part.callID)
+}
 
 export function handleMessageUpdated(
   msg: AssistantMessage,

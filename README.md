@@ -225,7 +225,7 @@ Created on `chat.params` hook, ended when the assistant message arrives with tok
 
 #### `execute_tool {name}` — Tool Execution Span
 
-Created on `tool.execute.before`, ended on `tool.execute.after`. Includes flattened tool output metadata.
+Created on `tool.execute.before`, ended on `tool.execute.after` — or as soon as the tool part reaches a terminal state (`completed`/`error`) via `message.part.updated`. Includes flattened tool output metadata.
 
 | Attribute | Type | Description |
 |---|---|---|
@@ -242,6 +242,8 @@ Created on `tool.execute.before`, ended on `tool.execute.after`. Includes flatte
 | `code.language` | string | Detected programming language (edit, write, and apply_patch tools only; derived from file extension) |
 | `opencode.file.additions` | number | Lines added (edit, write, and apply_patch tools only; omitted when zero) |
 | `opencode.file.deletions` | number | Lines removed (edit, write, and apply_patch tools only; omitted when zero) |
+| `opencode.tool.state` | string | Terminal state reported by OpenCode (`completed` or `error`); set when the part reaches a terminal state |
+| `error.type` | string | Always `"tool_error"` (set only when OpenCode reports the tool part as errored; span status is also set to `ERROR`) |
 
 #### `session_compaction` — Context Compaction Span
 
@@ -382,7 +384,7 @@ This plugin follows [OpenTelemetry GenAI Semantic Conventions](https://opentelem
 git clone https://github.com/felixti/opencode-otel-plugin.git
 cd opencode-otel-plugin
 bun install
-bun test             # 116 tests, 180 assertions
+bun test             # 138 tests, 221 assertions
 bun run typecheck    # tsc --noEmit
 bun run build        # dist/index.js + dist/index.d.ts
 ```
