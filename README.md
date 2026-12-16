@@ -359,6 +359,10 @@ Attached to all exported signals (traces and metrics), identifying the session e
 
 Metrics export on a 30-second interval. Wait at least 30s after activity, or end the session (triggers a flush).
 
+### Traces missing their tail
+
+If OpenCode is terminated with SIGTERM (CI timeouts, `kill`), spans still open at that moment are automatically ended with an `opencode.terminated_by` attribute and an `ERROR` status, and the tracer/meter providers are force-flushed before the process exits. There is nothing to enable — the handler bounds itself to a short flush window and then re-raises the signal.
+
 ### Plugin silently disabled
 
 If the plugin can't initialize (e.g., missing OTel packages), it returns no-op hooks and OpenCode continues normally. Check that `opencode-otel-plugin` appears in your installed packages:
@@ -382,7 +386,7 @@ This plugin follows [OpenTelemetry GenAI Semantic Conventions](https://opentelem
 git clone https://github.com/felixti/opencode-otel-plugin.git
 cd opencode-otel-plugin
 bun install
-bun test             # 116 tests, 180 assertions
+bun test             # 137 tests, 224 assertions
 bun run typecheck    # tsc --noEmit
 bun run build        # dist/index.js + dist/index.d.ts
 ```

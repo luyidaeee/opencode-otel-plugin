@@ -1,7 +1,8 @@
 import type { AssistantMessage } from "@opencode-ai/sdk"
+import type { Span } from "@opentelemetry/api"
 import type { PluginState } from "../types"
 import type { MetricInstruments } from "../signals/metrics"
-import { shutdownProviders } from "../telemetry/shutdown"
+import { flushProviders, shutdownProviders } from "../telemetry/shutdown"
 import type { Providers } from "../telemetry/provider"
 import { truncate } from "../utils/truncate"
 
@@ -127,4 +128,32 @@ export async function handleServerDisposed(
   state.toolSpans.clear()
   state.pendingChatRequests.clear()
   await shutdownProviders(providers)
+}
+
+/**
+ * End every still-recording span as an error after a termination signal, then
+ * force-flush. OpenCode exits on SIGTERM without emitting session.idle or
+ * server.instance.disposed, so spans open at that moment would never be
+ * exported and buffered ones would be dropped by the batch delay.
+ */
+export async function handleTerminationSignal(
+  state: PluginState,
+  providers: Providers,
+  signal: string,
+): Promise<void> {
+  if (state.sweepInterval) clearInterval(state.sweepInterval)
+  const open = [
+    ...[...state.sessionSpans.values()].map((session) => session.span),
+    ...[...state.toolSpans.values()].map((entry) => entry.span),
+  ]
+  for (const span of open) {
+    if (!span.isRecording()) continue
+    span.setAttribute("opencode.terminated_by", truncate(signal))
+    span.setStatus({ code: 2, message: `terminated by ${signal}` })
+    span.end()
+  }
+  state.sessionSpans.clear()
+  state.toolSpans.clear()
+  state.pendingChatRequests.clear()
+  await flushProviders(providers)
 }

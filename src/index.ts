@@ -5,7 +5,12 @@ import { createResource } from "./telemetry/resources"
 import { initProviders } from "./telemetry/provider"
 import { createMetricInstruments } from "./signals/metrics"
 import { createEventHook } from "./hooks/event"
-import { handleMessageUpdated, handleSessionError, handleServerDisposed } from "./hooks/message-handler"
+import {
+  handleMessageUpdated,
+  handleSessionError,
+  handleServerDisposed,
+  handleTerminationSignal,
+} from "./hooks/message-handler"
 import { createChatParamsHook } from "./hooks/chat-params"
 import { createToolExecuteHooks } from "./hooks/tool-execute"
 import { getGitAuthor, getRepoUrl, getCurrentBranch, getHostname } from "./utils/git"
@@ -132,6 +137,16 @@ export const OpenCodeOtelPlugin: Plugin = async ({ project, $, directory, worktr
       sweepTimer.unref()
     }
     state.sweepInterval = sweepTimer
+
+    // OpenCode exits on SIGTERM without emitting session.idle or
+    // server.instance.disposed: end and flush open spans first, then re-raise
+    // the signal so the process still terminates by it (automation tooling
+    // often SIGTERMs OpenCode on timeouts). flushProviders bounds the flush.
+    process.once("SIGTERM", () => {
+      void handleTerminationSignal(state, providers, "SIGTERM").finally(() => {
+        if (process.listenerCount("SIGTERM") === 0) process.kill(process.pid, "SIGTERM")
+      })
+    })
 
     checkForUpdates({
       packageName: pkg.name,
