@@ -222,6 +222,17 @@ Created on `chat.params` hook, ended when the assistant message arrives with tok
 | `gen_ai.response.model` | string | Model ID from the response |
 | `gen_ai.response.finish_reasons` | string[] | Finish reasons array (e.g., `["end_turn"]`) |
 | `error.type` | string | Error class name (set only on failure) |
+| `error.message` | string | API error message, bounded to 512 characters (failure only) |
+| `http.response.status_code` | number | API HTTP status code, e.g. `429` (failure only) |
+| `http.response.status_class` | string | `rate_limited`, `client_error`, or `server_error` (failure only) |
+| `llm.retryable` | boolean | Whether OpenCode marked the API error retryable |
+| `http.response.retry_after` | string | `Retry-After` response header (failure only) |
+| `http.response.retry_after_ms` | string | Millisecond retry-after header (failure only) |
+| `llm.response.request_id` | string | Request ID from `request-id` / `x-request-id` headers (failure only) |
+| `llm.response.ratelimit.limit` | string | Rate-limit quota header (failure only) |
+| `llm.response.ratelimit.remaining` | string | Remaining rate-limit quota header (failure only) |
+| `llm.response.ratelimit.reset` | string | Rate-limit reset header (failure only) |
+| `llm.response.model` | string | Model ID reported by the response (OpenInference attribute) |
 
 #### `execute_tool {name}` — Tool Execution Span
 
@@ -254,6 +265,10 @@ Created as an instant span when OpenCode compacts the conversation context.
 | `vcs.repository.ref.name` | string | Current git branch |
 | `enduser.id` | string | Git author email |
 | `vcs.repository.url.full` | string | Git remote URL |
+
+### Error Metadata Privacy
+
+LLM API error metadata is recorded through a bounded allowlist: status code and class, retryability, a truncated message (max 512 chars), retry timing, request ID, and rate-limit values. Raw request/response bodies, authentication headers, cookies, and arbitrary response headers are never recorded.
 
 ### Metrics
 
@@ -382,7 +397,7 @@ This plugin follows [OpenTelemetry GenAI Semantic Conventions](https://opentelem
 git clone https://github.com/felixti/opencode-otel-plugin.git
 cd opencode-otel-plugin
 bun install
-bun test             # 116 tests, 180 assertions
+bun test             # 140 tests, 243 assertions
 bun run typecheck    # tsc --noEmit
 bun run build        # dist/index.js + dist/index.d.ts
 ```

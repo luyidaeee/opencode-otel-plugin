@@ -4,6 +4,7 @@ import type { MetricInstruments } from "../signals/metrics"
 import { shutdownProviders } from "../telemetry/shutdown"
 import type { Providers } from "../telemetry/provider"
 import { truncate } from "../utils/truncate"
+import { apiErrorData, safeApiErrorAttributes } from "../utils/llm-error"
 
 export function handleMessageUpdated(
   msg: AssistantMessage,
@@ -33,8 +34,13 @@ export function handleMessageUpdated(
     chatEntry.span.setAttribute("gen_ai.usage.output_tokens", outputTokens)
   }
   chatEntry.span.setAttribute("gen_ai.response.model", truncate(chatReq.model))
+  chatEntry.span.setAttribute("llm.response.model", truncate(msg.modelID || chatReq.model))
   if (msg.finish) {
     chatEntry.span.setAttribute("gen_ai.response.finish_reasons", [truncate(msg.finish)])
+  }
+  const errorAttributes = safeApiErrorAttributes(apiErrorData(msg.error))
+  for (const [key, value] of Object.entries(errorAttributes)) {
+    chatEntry.span.setAttribute(key, value)
   }
   if (errorType) {
     chatEntry.span.setAttribute("error.type", truncate(errorType))
@@ -83,7 +89,7 @@ export function handleMessageUpdated(
 }
 
 export function handleSessionError(
-  event: { properties: { sessionID?: string; error?: { name?: string } } },
+  event: { properties: { sessionID?: string; error?: { name?: string; data?: unknown } } },
   state: PluginState,
   instruments: MetricInstruments,
 ): void {
@@ -96,6 +102,10 @@ export function handleSessionError(
 
   const errorType = event.properties.error?.name ?? "UnknownError"
   chatEntry.span.setAttribute("error.type", truncate(errorType))
+  const sessionErrorAttributes = safeApiErrorAttributes(apiErrorData(event.properties.error))
+  for (const [key, value] of Object.entries(sessionErrorAttributes)) {
+    chatEntry.span.setAttribute(key, value)
+  }
   chatEntry.span.setStatus({ code: 2, message: truncate(errorType) })
   chatEntry.span.end()
   state.toolSpans.delete(`chat:${sessionID}`)
